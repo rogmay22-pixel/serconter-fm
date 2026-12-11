@@ -906,6 +906,8 @@ function lgCellState(act,st){
 
 // ── PRINT MODULE ──
 function printMod(screenId){
+  // Imprime dentro de la misma página (sin window.open, que Safari iOS bloquea
+  // en modo app). El diálogo de impresión de iOS permite guardar como PDF.
   var screen = document.getElementById(screenId);
   if(!screen) return;
   var isAcar = screenId==='s-acarreos';
@@ -920,7 +922,7 @@ function printMod(screenId){
     });
   }
 
-  var content = screen.innerHTML;
+  var clone = screen.cloneNode(true);
 
   // Restaurar tabs ocultos
   if(isAcar){
@@ -930,48 +932,62 @@ function printMod(screenId){
     });
   }
 
-  var win = window.open('','_blank','width=1000,height=800');
-  if(!win){alert('Permite ventanas emergentes en Safari para imprimir.');return;}
-  win.document.write('<!DOCTYPE html><html><head><meta charset="utf-8">');
-  win.document.write('<title>RogMay Control · OC 6559</title>');
-  win.document.write('<style>');
-  win.document.write('*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}');
-  win.document.write('body{background:#fff;padding:8px;font-size:11px;color:#1c2b4a}');
-  win.document.write('.sbar,.back,.pdfbtn,.gbtn,.zoom-bar,.msgbox,.overlay,.ac-import-wrap{display:none!important}');
-  win.document.write('input,select,button,label{display:none!important}');
-  win.document.write('.card{background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:10px;margin-bottom:10px;break-inside:avoid}');
-  win.document.write('.ctitle{font-size:11px;font-weight:700;color:#1c2b4a;margin-bottom:6px;border-bottom:1px solid #e2e8f0;padding-bottom:4px}');
-  win.document.write('table{width:100%;border-collapse:collapse;font-size:9px;table-layout:fixed}');
-  win.document.write('th{background:#1c2b4a;color:#fff;padding:3px 3px;text-align:left;font-size:8px;white-space:nowrap;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}');
-  win.document.write('td{padding:2px 3px;border-bottom:1px solid #f1f5f9;font-size:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}');
-  win.document.write('tr:nth-child(even){background:#f8fafc;-webkit-print-color-adjust:exact;print-color-adjust:exact}');
-  win.document.write('span{font-size:8px}');
-  win.document.write('.bar-row{display:flex;align-items:center;gap:6px;margin-bottom:4px;page-break-inside:avoid}');
-  win.document.write('.chip{padding:1px 4px;border-radius:3px;font-size:8px;font-weight:700}');
-  win.document.write('.empty{text-align:center;padding:10px;color:#9ca3af}');
-  win.document.write('.lg-tbl{font-size:5px}.lg-cell{width:8px;min-width:8px;height:10px}');
-  win.document.write('.lg-act{font-size:5px;width:40px;min-width:40px}.lg-pk{width:8px;height:22px;font-size:4px}');
-  win.document.write('.lg-wrap{overflow:visible}');
-  win.document.write('[style*="overflow-x"]{overflow:visible!important}');
-  win.document.write('[style*="min-width"]{min-width:0!important}');
-  win.document.write('colgroup col{width:auto!important}');
-  win.document.write('.detail-table{font-size:7.5px}');
-  win.document.write('.page-break{page-break-before:always}');
-  win.document.write('.ac-tab-bar{display:none!important}');
-  win.document.write('@page{size:landscape;margin:6mm}');
-  win.document.write('</style></head><body>');
-  // Header
-  win.document.write('<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;margin-bottom:10px;border-bottom:3px solid #c94b1a">');
-  win.document.write('<div><div style="font-size:16px;font-weight:900;color:#1c2b4a"><span style="background:#c94b1a;color:#fff;padding:1px 6px;border-radius:4px;margin-right:6px;font-size:12px">RM</span>RogMay Control</div>');
-  win.document.write('<div style="font-size:9px;color:#6b7280">OC 6559 · CAMINO A PERA 938M · REFORMA, CHIAPAS</div></div>');
-  win.document.write('<div style="text-align:right;font-size:9px;color:#6b7280">Impreso: '+new Date().toLocaleString('es-MX')+'</div>');
-  win.document.write('</div>');
-  win.document.write(content);
-  win.document.write('</body></html>');
-  win.document.close();
-  win.focus();
-  setTimeout(function(){ win.print(); }, 800);
+  // La copia no debe repetir ids ni heredar el estilo de pantalla fija
+  clone.removeAttribute('id');
+  clone.className = '';
+  clone.setAttribute('style','display:block;position:static;height:auto;overflow:visible;background:#fff');
+  var conId = clone.querySelectorAll('[id]');
+  for(var i=0;i<conId.length;i++) conId[i].removeAttribute('id');
+
+  var pa = document.getElementById('rm-print');
+  if(!pa){
+    pa = document.createElement('div');
+    pa.id = 'rm-print';
+    pa.className = 'print-target';
+    pa.style.display = 'none';
+    document.body.appendChild(pa);
+  }
+  pa.innerHTML = '<style>@media print{'+RM_PRINT_CSS+'}</style>'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;margin-bottom:10px;border-bottom:3px solid #c94b1a">'+
+    '<div><div style="font-size:16px;font-weight:900;color:#1c2b4a"><span style="background:#c94b1a;color:#fff;padding:1px 6px;border-radius:4px;margin-right:6px;font-size:12px">RM</span>RogMay Control</div>'+
+    '<div style="font-size:9px;color:#6b7280">OC 6559 · CAMINO A PERA 938M · REFORMA, CHIAPAS</div></div>'+
+    '<div style="text-align:right;font-size:9px;color:#6b7280">Impreso: '+new Date().toLocaleString('es-MX')+'</div>'+
+    '</div>';
+  pa.appendChild(clone);
+
+  // El título se usa como nombre del PDF al guardarlo
+  var prevTitle = document.title;
+  var hoy = new Date();
+  var f = hoy.getFullYear()+'-'+('0'+(hoy.getMonth()+1)).slice(-2)+'-'+('0'+hoy.getDate()).slice(-2);
+  document.title = 'RogMay '+screenId.replace('s-','')+' '+f;
+
+  function rmLimpiar(){
+    pa.innerHTML = '';
+    document.title = prevTitle;
+    window.removeEventListener('afterprint', rmLimpiar);
+  }
+  window.addEventListener('afterprint', rmLimpiar);
+
+  if(typeof window.print !== 'function'){
+    rmLimpiar();
+    alert('Este navegador no permite imprimir. Abre la app desde Safari.');
+    return;
+  }
+  // Si el sistema no abre la hoja de impresión en 2 s, avisar cómo hacerlo
+  var rmAbrio = false;
+  function rmAntes(){ rmAbrio = true; }
+  window.addEventListener('beforeprint', rmAntes);
+  window.print();
+  setTimeout(function(){
+    window.removeEventListener('beforeprint', rmAntes);
+    if(!rmAbrio && !document.hidden){
+      rmLimpiar();
+      alert('Este dispositivo no abrió la impresión desde la app.\n\nAbre RogMay en Safari con esta dirección y vuelve a tocar PDF:\n'+location.href.split('#')[0]);
+    }
+  }, 2000);
 }
+
+var RM_PRINT_CSS = '#rm-print *{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}#rm-print{background:#fff!important;padding:8px!important;font-size:11px!important;color:#1c2b4a!important}#rm-print .sbar,#rm-print .back,#rm-print .pdfbtn,#rm-print .gbtn,#rm-print .zoom-bar,#rm-print .msgbox,#rm-print .overlay,#rm-print .ac-import-wrap{display:none!important}#rm-print input,#rm-print select,#rm-print button,#rm-print label{display:none!important}#rm-print .card{background:#fff!important;border:1px solid #e2e8f0!important;border-radius:6px!important;padding:10px!important;margin-bottom:10px!important;break-inside:avoid!important}#rm-print .ctitle{font-size:11px!important;font-weight:700!important;color:#1c2b4a!important;margin-bottom:6px!important;border-bottom:1px solid #e2e8f0!important;padding-bottom:4px!important}#rm-print table{width:100%!important;border-collapse:collapse!important;font-size:9px!important;table-layout:fixed!important}#rm-print th{background:#1c2b4a!important;color:#fff!important;padding:3px 3px!important;text-align:left!important;font-size:8px!important;white-space:nowrap!important;overflow:hidden!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}#rm-print td{padding:2px 3px!important;border-bottom:1px solid #f1f5f9!important;font-size:8px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}#rm-print tr:nth-child(even){background:#f8fafc!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}#rm-print span{font-size:8px!important}#rm-print .bar-row{display:flex!important;align-items:center!important;gap:6px!important;margin-bottom:4px!important;page-break-inside:avoid!important}#rm-print .chip{padding:1px 4px!important;border-radius:3px!important;font-size:8px!important;font-weight:700!important}#rm-print .empty{text-align:center!important;padding:10px!important;color:#9ca3af!important}#rm-print .lg-tbl{font-size:5px!important}#rm-print .lg-cell{width:8px!important;min-width:8px!important;height:10px!important}#rm-print .lg-act{font-size:5px!important;width:40px!important;min-width:40px!important}#rm-print .lg-pk{width:8px!important;height:22px!important;font-size:4px!important}#rm-print .lg-wrap{overflow:visible!important}#rm-print [style*="overflow-x"]{overflow:visible!important}#rm-print [style*="min-width"]{min-width:0!important}#rm-print colgroup col{width:auto!important}#rm-print .detail-table{font-size:7.5px!important}#rm-print .page-break{page-break-before:always!important}#rm-print .ac-tab-bar{display:none!important}';
 
 // Check if two adjacent stations are covered by the SAME avance (no gap between them)
 function lgContinuous(act, st, nextSt){
